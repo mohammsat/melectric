@@ -5,39 +5,23 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
   "orientation": "portrait",
   "background_color": "#071522",
   "theme_color": "#142b40",
   "lang": "ar",
   "dir": "rtl",
-  "categories": ["business", "productivity", "finance"],
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='38' fill='%23142b40'/%3E%3Ctext x='96' y='132' font-size='110' text-anchor='middle' fill='%23d8ad45' font-family='Arial'%3Eϟ%3C/text%3E%3C/svg%3E",
+      "src": "https://placehold.co/192x192/142b40/d8ad45.png?text=M.E",
       "sizes": "192x192",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='102' fill='%23142b40'/%3E%3Ctext x='256' y='350' font-size='290' text-anchor='middle' fill='%23d8ad45' font-family='Arial'%3Eϟ%3C/text%3E%3C/svg%3E",
+      "src": "https://placehold.co/512x512/142b40/d8ad45.png?text=M.E",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
-    }
-  ],
-  "shortcuts": [
-    {
-      "name": "إضافة زبون",
-      "short_name": "زبون جديد",
-      "url": "./?tab=customer",
-      "icons": [{"src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='20' fill='%23142b40'/%3E%3Ctext x='48' y='68' font-size='60' text-anchor='middle' fill='%23d8ad45'%3E+%3C/text%3E%3C/svg%3E", "sizes": "96x96", "type": "image/svg+xml"}]
-    },
-    {
-      "name": "الفواتير",
-      "short_name": "الفواتير",
-      "url": "./?tab=invoices",
-      "icons": [{"src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='20' fill='%23142b40'/%3E%3Ctext x='48' y='68' font-size='50' text-anchor='middle' fill='%23d8ad45'%3E📄%3C/text%3E%3C/svg%3E", "sizes": "96x96", "type": "image/svg+xml"}]
     }
   ]
 }
