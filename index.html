@@ -102,12 +102,18 @@ footer{text-align:center;color:var(--mut);font-size:11px;padding:18px}
   #app-dialog .dialog-print-content{padding:0!important}
 }
 #theme-btn{position:fixed;top:12px;left:12px;z-index:50;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:50%;width:42px;height:42px;font-size:18px;cursor:pointer;box-shadow:0 4px 12px #0003;display:flex;align-items:center;justify-content:center}
-#offline-badge{position:fixed;top:12px;right:12px;z-index:50;background:#c0392b;color:#fff;padding:6px 10px;border-radius:20px;font-size:11px;font-weight:bold;display:none;box-shadow:0 4px 12px #0004}
-#offline-badge.show{display:block}
-#sync-badge{position:fixed;top:12px;right:12px;z-index:51;background:#1d9a6e;color:#fff;padding:6px 10px;border-radius:20px;font-size:11px;font-weight:bold;display:none;box-shadow:0 4px 12px #0004}
-#sync-badge.show{display:block}
-#sync-badge.syncing{background:#d8ad45;color:#142131}
-#sync-badge.error{background:#c0392b}
+#pin-lock{position:fixed;inset:0;background:linear-gradient(135deg,#061421,#102c43);z-index:9000;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:20px}
+#pin-lock.hidden{display:none}
+#pin-lock .pin-box{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:26px 22px;width:min(100%,340px);text-align:center;box-shadow:0 12px 40px #0007}
+#pin-lock h2{font-size:20px;margin:0 0 6px;color:var(--g)}
+#pin-lock p{color:var(--mut);font-size:13px;margin:0 0 16px}
+.pin-dots{display:flex;gap:12px;justify-content:center;margin:14px 0 18px;direction:ltr}
+.pin-dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--g);background:transparent;transition:background .15s}
+.pin-dot.filled{background:var(--g)}
+.pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;direction:ltr}
+.pin-key{border:1px solid var(--nav-border);background:var(--nav-bg);color:var(--ink);border-radius:12px;padding:16px 0;font-size:20px;font-weight:bold;cursor:pointer;user-select:none}
+.pin-key:active{background:var(--g);color:#142131;transform:scale(.96)}
+.pin-error{color:var(--bad);font-size:13px;margin-top:8px;min-height:18px;font-weight:bold}
 .chart-wrap{position:relative;width:100%;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px;overflow:hidden}
 .chart-wrap canvas{display:block;width:100%;height:auto}
 .chart-tooltip{position:absolute;background:#000c;color:#fff;padding:6px 10px;border-radius:6px;font-size:12px;pointer-events:none;white-space:nowrap;display:none;z-index:10;transform:translate(-50%,-100%)}
@@ -121,9 +127,17 @@ footer{text-align:center;color:var(--mut);font-size:11px;padding:18px}
 </style></head>
 <body>
 
+<div id="pin-lock" class="hidden">
+  <div class="pin-box">
+    <h2>🔒 قفل M.Electric</h2>
+    <p id="pin-prompt">أدخل PIN</p>
+    <div class="pin-dots" id="pin-dots"></div>
+    <div class="pin-pad" id="pin-pad"></div>
+    <div class="pin-error" id="pin-error"></div>
+  </div>
+</div>
+
 <button id="theme-btn" title="تبديل الوضع">🌙</button>
-<div id="offline-badge">📴 بدون إنترنت</div>
-<div id="sync-badge">☁️ متزامن</div>
 
 <header>
   <div class="brand"><span class="bolt">ϟ</span> M.Electric</div>
@@ -150,7 +164,8 @@ footer{text-align:center;color:var(--mut);font-size:11px;padding:18px}
   <button data-tab="list">الزبائن والمشاريع</button>
   <button data-tab="invoices">الفواتير</button>
   <button data-tab="stats">الإحصائيات</button>
-  <button data-tab="backup">النسخ والتصدير</button>
+  <button data-tab="settings">الإعدادات</button>
+  <button data-tab="backup">النسخ والمزامنة</button>
 </nav>
 
 <section id="home" class="tab"><div class="panel"><h2>آخر المشاريع</h2><div id="recent"></div></div></section>
@@ -187,7 +202,6 @@ footer{text-align:center;color:var(--mut);font-size:11px;padding:18px}
     <div><label>سعر النقطة *</label><input id="p-point-price" type="number" min="0" step="any"></div>
   </div>
 
-  <!-- صندوق البروفايل المستقل -->
   <div id="profile-section" class="profile-box">
     <div class="title">📏 حساب البروفايل (اختياري)</div>
     <div class="row">
@@ -241,6 +255,23 @@ footer{text-align:center;color:var(--mut);font-size:11px;padding:18px}
   </div>
 </div></section>
 
+<section id="settings" class="tab hidden"><div class="panel">
+  <h2>بيانات النشاط التجاري</h2>
+  <label>اسم النشاط</label><input id="biz-name">
+  <label>الهاتف</label><input id="biz-phone" inputmode="tel">
+  <label>العنوان</label><input id="biz-address">
+  <label>الشعار</label><input id="biz-logo" type="file" accept="image/*">
+  <div id="logo-preview" class="muted">لم يتم اختيار شعار</div>
+  <button class="primary" id="save-settings">حفظ</button>
+  <hr>
+  <h2 style="font-size:16px">🔐 قفل PIN</h2>
+  <div class="actions">
+    <button class="secondary" id="pin-set-btn">تعيين / تغيير PIN</button>
+    <button class="danger" id="pin-remove-btn">إزالة القفل</button>
+  </div>
+  <div class="muted" id="pin-status" style="margin-top:8px">القفل غير مفعّل</div>
+</div></section>
+
 <section id="backup" class="tab hidden">
   <div class="panel">
     <h2>النسخ الاحتياطي المحلي</h2>
@@ -276,12 +307,12 @@ footer{text-align:center;color:var(--mut);font-size:11px;padding:18px}
 <script>
 'use strict';
 const KEY='melectric_projects_finance_v3', INVOICE_KEY='melectric_invoices_v1', SETTINGS_KEY='melectric_invoice_settings_v1';
-const THEME_KEY='melectric_theme';
+const THEME_KEY='melectric_theme', PIN_KEY='melectric_pin_hash', PIN_SESSION_KEY='melectric_pin_unlocked';
 const APP_VERSION=16;
 const DB_NAME='melectric_assets', DB_STORE='logos';
 const MAX_LOGO_BYTES=1024*1024;
 
-/* IndexedDB للشعار */
+/* ===== IndexedDB للشعار ===== */
 let _dbPromise=null;
 function openDB(){
   if(_dbPromise)return _dbPromise;
@@ -394,11 +425,6 @@ function applyTheme(theme){
 $('theme-btn').onclick=()=>{applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');};
 applyTheme(readStore(THEME_KEY,'dark'));
 
-function updateOnlineStatus(){$('offline-badge').classList.toggle('show',!navigator.onLine);}
-window.addEventListener('online',updateOnlineStatus);
-window.addEventListener('offline',updateOnlineStatus);
-updateOnlineStatus();
-
 function closeAppDialog(){
   $('app-dialog').classList.add('hidden');
   $('app-dialog').setAttribute('aria-hidden','true');
@@ -506,6 +532,8 @@ function render(){
   $('s-profit').textContent=profitMixed();
   $('recent').innerHTML=ps.length?ps.slice(-4).reverse().map(projectCard).join(''):'<div class="empty">لا توجد مشاريع بعد.</div>';
   renderList();fillCustomerSelect();
+  if(!$('stats').classList.contains('hidden'))renderCharts();
+  updateTrashInfo();
 }
 
 function renderList(){
@@ -568,7 +596,9 @@ function showTab(t){
   if(t==='list')renderList();
   if(t==='project')fillCustomerSelect();
   if(t==='invoices')renderInvoices();
-  if(t==='backup'){updateTrashInfo();}
+  if(t==='settings')loadSettings();
+  if(t==='stats')renderCharts();
+  if(t==='backup')updateTrashInfo();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
@@ -828,7 +858,7 @@ function statement(cid,pid){
   ]);
 }
 
-/* إحصائيات */
+/* الرسوم البيانية */
 function drawDonut(canvasId,tipId,data,colors){
   const canvas=$(canvasId),tip=$(tipId);if(!canvas)return;
   const ctx=canvas.getContext('2d');const W=canvas.width,H=canvas.height;
@@ -849,35 +879,166 @@ function renderCharts(){
   const typeMap={};ps.forEach(p=>{const t=p.type||'أخرى';typeMap[t]=(typeMap[t]||0)+1;});
   const typeData=Object.entries(typeMap).map(([label,value])=>({label,value}));
   drawDonut('chart-types','tip-types',typeData,COLORS);
+  const psIqd=ps.filter(p=>p.currency==='IQD');
+  const paidIqd=psIqd.reduce((a,p)=>a+sum(p),0);
+  const dueIqd=psIqd.reduce((a,p)=>a+Math.max(0,Number(p.amount||0)-sum(p)),0);
+  drawDonut('chart-paid','tip-paid',[{label:'مستلم',value:paidIqd},{label:'متبقي',value:dueIqd}],['#42c99a','#ff7777']);
 }
 
-/* حفظ / تصدير */
+/* الإعدادات والشعار */
+let _logoCache=null;
+async function loadLogo(){
+  if(_logoCache)return _logoCache;
+  const v=await idbGet('logo');if(v){_logoCache=v;return v;}
+  if(biz.logo){_logoCache=biz.logo;await idbSet('logo',biz.logo);delete biz.logo;safeSetItem(SETTINGS_KEY,JSON.stringify(biz));return _logoCache;}
+  return null;
+}
+async function loadSettings(){
+  $('biz-name').value=biz.name||'';
+  $('biz-phone').value=biz.phone||'';
+  $('biz-address').value=biz.address||'';
+  const logo=await loadLogo();
+  $('logo-preview').innerHTML=logo
+    ? '<img alt="الشعار" src="'+esc(logo)+'" style="max-width:130px;max-height:75px;display:block;margin-top:8px">'
+    : 'لم يتم اختيار شعار';
+  if(!$('biz-logo').dataset.bound){
+    $('biz-logo').dataset.bound='1';
+    $('biz-logo').onchange=async()=>{
+      const f=$('biz-logo').files[0];if(!f)return;
+      if(f.size>MAX_LOGO_BYTES){toast('الصورة كبيرة');$('biz-logo').value='';return;}
+      const r=new FileReader();
+      r.onload=async()=>{
+        $('logo-preview').innerHTML='<img alt="معاينة" src="'+esc(r.result)+'" style="max-width:130px;max-height:75px;display:block;margin-top:8px">';
+        _logoCache=r.result;await idbSet('logo',r.result);
+        toast('تم حفظ الشعار');
+      };
+      r.readAsDataURL(f);
+    };
+  }
+}
+$('save-settings').onclick=()=>{
+  biz={...biz,name:$('biz-name').value.trim(),phone:$('biz-phone').value.trim(),address:$('biz-address').value.trim()};
+  if(safeSetItem(SETTINGS_KEY,JSON.stringify(biz)))toast('تم الحفظ');
+};
+
+/* PIN */
+async function sha256(text){
+  const buf=new TextEncoder().encode(text);
+  const hash=await crypto.subtle.digest('SHA-256',buf);
+  return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function getStoredPinHash(){return localStorage.getItem(PIN_KEY)||null;}
+function isPinEnabled(){return !!getStoredPinHash();}
+function isUnlockedThisSession(){return sessionStorage.getItem(PIN_SESSION_KEY)==='1';}
+function markSessionUnlocked(){sessionStorage.setItem(PIN_SESSION_KEY,'1');}
+function lockSession(){sessionStorage.removeItem(PIN_SESSION_KEY);}
+let pinState={mode:'unlock',buffer:'',firstPin:null,onDone:null};
+function renderPinDots(){
+  const dots=$('pin-dots');dots.innerHTML='';
+  for(let i=0;i<4;i++){const d=document.createElement('div');d.className='pin-dot'+(i<pinState.buffer.length?' filled':'');dots.appendChild(d);}
+}
+function renderPinPad(){
+  const pad=$('pin-pad');pad.innerHTML='';
+  ['1','2','3','4','5','6','7','8','9','del','0','ok'].forEach(k=>{
+    const b=document.createElement('button');b.type='button';b.className='pin-key';
+    if(k==='del')b.textContent='⌫';else if(k==='ok')b.textContent='✓';else b.textContent=k;
+    b.onclick=()=>handlePinKey(k);pad.appendChild(b);
+  });
+}
+function showPinLock(mode,onDone){
+  pinState={mode,buffer:'',firstPin:null,onDone:onDone||null};
+  $('pin-error').textContent='';
+  $('pin-prompt').textContent=mode==='unlock'?'أدخل PIN':mode==='set'?'PIN جديد (4 أرقام)':'أعد الإدخال';
+  renderPinDots();renderPinPad();
+  $('pin-lock').classList.remove('hidden');
+}
+function hidePinLock(){$('pin-lock').classList.add('hidden');pinState.buffer='';pinState.firstPin=null;}
+async function handlePinKey(k){
+  $('pin-error').textContent='';
+  if(k==='del'){pinState.buffer=pinState.buffer.slice(0,-1);renderPinDots();return;}
+  if(k==='ok'){await submitPin();return;}
+  if(pinState.buffer.length>=4)return;
+  pinState.buffer+=k;renderPinDots();
+  if(pinState.buffer.length===4)await submitPin();
+}
+async function submitPin(){
+  const errEl=$('pin-error');
+  if(pinState.mode==='unlock'){
+    if(await sha256(pinState.buffer)===getStoredPinHash()){markSessionUnlocked();hidePinLock();if(pinState.onDone)pinState.onDone();}
+    else{errEl.textContent='رمز خاطئ';pinState.buffer='';renderPinDots();}
+  }else if(pinState.mode==='set'){
+    pinState.firstPin=pinState.buffer;pinState.buffer='';pinState.mode='confirm';
+    $('pin-prompt').textContent='أعد الإدخال';renderPinDots();
+  }else if(pinState.mode==='confirm'){
+    if(pinState.buffer===pinState.firstPin){
+      localStorage.setItem(PIN_KEY,await sha256(pinState.buffer));
+      markSessionUnlocked();hidePinLock();updatePinStatus();toast('✅ تم تعيين PIN');
+      if(pinState.onDone)pinState.onDone();
+    }else{
+      errEl.textContent='غير متطابقين';pinState.buffer='';pinState.firstPin=null;pinState.mode='set';
+      $('pin-prompt').textContent='PIN جديد';renderPinDots();
+    }
+  }
+}
+function updatePinStatus(){$('pin-status').textContent=isPinEnabled()?'✅ مفعّل':'غير مفعّل';}
+$('pin-set-btn').onclick=()=>{
+  if(isPinEnabled()&&!confirm('تغيير PIN؟'))return;
+  if(isPinEnabled())showPinLock('unlock',()=>showPinLock('set',updatePinStatus));
+  else showPinLock('set',updatePinStatus);
+};
+$('pin-remove-btn').onclick=()=>{
+  if(!isPinEnabled()){toast('لا يوجد قفل');return;}
+  showPinLock('unlock',()=>{localStorage.removeItem(PIN_KEY);lockSession();updatePinStatus();toast('تم الإزالة');});
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&isPinEnabled())lockSession();});
+window.addEventListener('pageshow',()=>{if(isPinEnabled()&&!isUnlockedThisSession())showPinLock('unlock');});
+async function initPinGuard(){updatePinStatus();if(isPinEnabled()&&!isUnlockedThisSession())showPinLock('unlock');}
+
+/* النسخ والاستعادة */
 function download(name,content,type){
   const a=document.createElement('a');const u=URL.createObjectURL(new Blob([content],{type}));
   a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
 }
-$('export').onclick=()=>{
+$('export').onclick=async()=>{
+  const logo=await loadLogo();
   download('M-Electric-backup-'+today()+'.json',
-    JSON.stringify({app:'M.Electric',version:APP_VERSION,customers,invoices,biz},null,2),
+    JSON.stringify({app:'M.Electric',version:APP_VERSION,customers,invoices,biz:{...biz,logo:logo||''}},null,2),
     'application/json');
+  toast('تم التصدير');
+};
+$('csv').onclick=()=>{
+  const rows=[['الزبون','الهاتف','المشروع','النوع','طريقة','النقاط/الأمتار','السعر','القيمة','العملة','المستلم','المتبقي','المصاريف','الربح','التاريخ']];
+  activeProjects().forEach(p=>rows.push([
+    p.customerName,p.customerPhone,p.name,p.type,
+    p.contractMode==='points'?'حسب النقاط':'سعر ثابت',
+    p.contractMode==='profile'?(p.meterCount||''):(p.pointCount||''),
+    p.contractMode==='profile'?(p.meterPrice||''):(p.pointPrice||''),
+    p.amount,p.currency,sum(p),Number(p.amount||0)-sum(p),
+    expenseTotal(p),Number(p.amount||0)-expenseTotal(p),p.date
+  ]));
+  download('M-Electric-projects.csv',
+    '\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n'),
+    'text/csv;charset=utf-8');
   toast('تم التصدير');
 };
 $('import').onclick=()=>{
   const f=$('import-file').files[0];if(!f){toast('اختر ملفاً');return;}
   const r=new FileReader();
-  r.onload=()=>{
+  r.onload=async()=>{
     try{
       const x=JSON.parse(r.result);
       const arr=normalizeCustomers(Array.isArray(x)?x:x.customers);
-      if(!arr)throw new Error();
-      if(!confirm('استبدال البيانات؟'))return;
+      if(!Array.isArray(arr))throw new Error();
+      if(!confirm('سيتم استبدال البيانات. متابعة؟'))return;
       customers=arr;
-      invoices=Array.isArray(x.invoices)?x.invoices:[];
+      invoices=Array.isArray(x.invoices)?x.invoices.filter(i=>i&&typeof i==='object'):[];
       biz=(x.biz&&typeof x.biz==='object')?x.biz:{};
+      if(biz.logo){_logoCache=biz.logo;await idbSet('logo',biz.logo);delete biz.logo;}
       if(!persist())return;
-      saveInvoices();
-      render();renderInvoices();toast('تمت الاستعادة');
-    }catch(e){toast('الملف غير صالح');}
+      saveInvoices();safeSetItem(SETTINGS_KEY,JSON.stringify(biz));
+      render();loadSettings();renderInvoices();
+      toast('تمت الاستعادة');
+    }catch(err){console.error(err);toast('الملف غير صالح');}
   };
   r.readAsText(f);
 };
@@ -906,6 +1067,9 @@ if('serviceWorker' in navigator){
 
 render();
 updateTrashInfo();
+initPinGuard();
+loadSettings();
+renderInvoices();
 </script>
 </body>
-</html>
+        </html>
