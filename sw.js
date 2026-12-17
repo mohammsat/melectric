@@ -1,5 +1,5 @@
 // sw.js — M.Electric V16-1
-const CACHE='melectric-v16-1';
+const CACHE='melectric-v16-4';
 const const ASSETS=['./','./index.html','./manifest.json','./v16_features.js'];
 
 self.addEventListener('install',e=>{
