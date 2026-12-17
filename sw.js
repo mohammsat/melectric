@@ -1,4 +1,4 @@
-// sw.js — M.Electric V16-1
+// sw.js — M.Electric V16-4
 const CACHE='melectric-v16-4';
 const const ASSETS=['./','./index.html','./manifest.json','./v16_features.js'];
 
