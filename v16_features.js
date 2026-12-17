@@ -1,81 +1,72 @@
-// M.Electric V16 - خانة البروفايل المستقلة (متر × سعر) + أجور العمال
+// M.Electric V16 - قسم البروفايل المستقل + أجور العمال
 document.addEventListener('DOMContentLoaded', function() {
 
-  // 1. إضافة قسم البروفايل المستقل بعد قسم النقاط مباشرة
+  // 1. إزالة خيار البروفايل من القائمة إذا كان موجوداً من نسخة سابقة
+  const contractSelect = document.getElementById('p-contract-mode');
+  if (contractSelect) {
+    const profileOpt = contractSelect.querySelector('option[value="profile"]');
+    if (profileOpt) profileOpt.remove();
+  }
+
+  // 2. إضافة قسم البروفايل المستقل بعد قسم النقاط
   const pointsFields = document.getElementById('points-fields');
   if (pointsFields && !document.getElementById('profile-section')) {
     const profileSection = document.createElement('div');
     profileSection.id = 'profile-section';
-    profileSection.style.cssText = 'margin-top:10px; padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--field)';
+    profileSection.style.cssText = 'margin-top:10px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--field)';
     profileSection.innerHTML = `
       <div style="font-weight:bold;margin-bottom:8px;color:var(--h3-color)">📏 حساب البروفايل (اختياري)</div>
       <div class="row">
-        <div><label>عدد الأمتار</label><input id="p-meter-count" type="number" min="0" step="0.1" placeholder="اتركه فارغاً إذا لا يوجد"></div>
-        <div><label>سعر المتر</label><input id="p-meter-price" type="number" min="0" step="any" placeholder="سعر المتر الواحد"></div>
+        <div><label>عدد الأمتار</label><input id="p-meter-count" type="number" min="0" step="0.1" placeholder="اختياري"></div>
+        <div><label>سعر المتر</label><input id="p-meter-price" type="number" min="0" step="any" placeholder="سعر المتر"></div>
       </div>
-      <div class="muted" id="p-meter-total" style="margin-top:6px">حساب البروفايل: 0</div>
+      <div class="muted" id="p-meter-total" style="margin-top:6px">مجموع البروفايل: 0</div>
     `;
     pointsFields.parentNode.insertBefore(profileSection, pointsFields.nextSibling);
   }
 
-  // 2. حساب المجموع تلقائياً (النقاط + البروفايل + السعر القطعي)
+  // 3. حساب المجموع تلقائياً (نقاط + بروفايل)
   function calculateTotal() {
     const mode = document.getElementById('p-contract-mode')?.value || 'points';
-    let pointsTotal = 0;
-    let profileTotal = 0;
-    let fixedTotal = 0;
+    const amountInput = document.getElementById('p-amount');
+    
+    const mCount = parseFloat(document.getElementById('p-meter-count')?.value) || 0;
+    const mPrice = parseFloat(document.getElementById('p-meter-price')?.value) || 0;
+    const profileTotal = mCount * mPrice;
+
+    const totalEl = document.getElementById('p-meter-total');
+    if (totalEl) {
+      totalEl.textContent = 'مجموع البروفايل: ' + profileTotal.toLocaleString('en-US') + ' د.ع';
+    }
 
     if (mode === 'points') {
       const count = parseFloat(document.getElementById('p-point-count')?.value) || 0;
       const price = parseFloat(document.getElementById('p-point-price')?.value) || 0;
-      pointsTotal = count * price;
-    } else if (mode === 'fixed') {
-      fixedTotal = parseFloat(document.getElementById('p-amount')?.value) || 0;
-    }
-
-    const mCount = parseFloat(document.getElementById('p-meter-count')?.value) || 0;
-    const mPrice = parseFloat(document.getElementById('p-meter-price')?.value) || 0;
-    profileTotal = mCount * mPrice;
-
-    const totalEl = document.getElementById('p-meter-total');
-    if (totalEl) {
-      totalEl.textContent = 'حساب البروفايل: ' + profileTotal.toLocaleString('en-US') + ' د.ع' +
-        (pointsTotal > 0 ? ' | مجموع النقاط: ' + pointsTotal.toLocaleString('en-US') + ' د.ع' : '');
-    }
-
-    const amountInput = document.getElementById('p-amount');
-    if (amountInput && mode !== 'fixed') {
+      const pointsTotal = count * price;
       const total = pointsTotal + profileTotal;
-      amountInput.value = total > 0 ? total : '';
-    }
-  }
-
-  // مراقبة أي تغيير في الحقول لإعادة الحساب
-  document.addEventListener('input', function(e) {
-    const ids = ['p-point-count','p-point-price','p-meter-count','p-meter-price','p-amount'];
-    if (ids.includes(e.target.id)) calculateTotal();
-  });
-  const contractSelect = document.getElementById('p-contract-mode');
-  if (contractSelect) contractSelect.addEventListener('change', calculateTotal);
-
-  // 3. تعديل حفظ المشروع ليشمل البروفايل
-  document.addEventListener('click', function(e) {
-    if (e.target && e.target.id === 'save-project') {
-      const mCount = parseFloat(document.getElementById('p-meter-count')?.value) || 0;
-      const mPrice = parseFloat(document.getElementById('p-meter-price')?.value) || 0;
-      const mode = document.getElementById('p-contract-mode')?.value;
-      if (mCount > 0 && mPrice > 0 && mode !== 'fixed') {
-        // حفظ البروفايل في ملاحظات المشروع تلقائياً ليكون مرجعاً
-        const notesInput = document.getElementById('p-notes');
-        if (notesInput) {
-          const profileNote = 'بروفايل: ' + mCount + ' متر × ' + mPrice.toLocaleString() + ' = ' + (mCount * mPrice).toLocaleString();
-          if (!notesInput.value.includes('بروفايل:')) {
-            notesInput.value = (notesInput.value ? notesInput.value + ' | ' : '') + profileNote;
-          }
+      if (amountInput) {
+        amountInput.readOnly = true;
+        amountInput.value = total > 0 ? total : '';
+      }
+      if (totalEl && pointsTotal > 0) {
+        totalEl.textContent += ' | مجموع النقاط: ' + pointsTotal.toLocaleString('en-US') + ' د.ع';
+      }
+    } else if (mode === 'fixed') {
+      if (amountInput) {
+        amountInput.readOnly = false;
+        if (profileTotal > 0 && amountInput.value) {
+          const base = parseFloat(amountInput.value) - profileTotal;
+          if (!isNaN(base) && base > 0) amountInput.value = base + profileTotal;
         }
       }
     }
-  }, true);
+  }
+
+  document.addEventListener('input', function(e) {
+    const ids = ['p-point-count','p-point-price','p-meter-count','p-meter-price'];
+    if (ids.includes(e.target.id)) calculateTotal();
+  });
+  if (contractSelect) contractSelect.addEventListener('change', calculateTotal);
 
   // 4. زر أجور عمال لكل مشروع
   const observer = new MutationObserver(function() {
