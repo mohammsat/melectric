@@ -1,6 +1,6 @@
 // sw.js — M.Electric V16-4
 const CACHE='melectric-v16-4';
-const const ASSETS=['./','./index.html','./manifest.json','./v16_features.js'];
+const ASSETS=['./','./index.html','./manifest.json','./v16_features.js'];
 
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));
