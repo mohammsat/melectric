@@ -1,9 +1,8 @@
-html
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#142b40"><title>M.Electric — Version 15</title>
+<meta name="theme-color" content="#142b40"><title>M.Electric — Version 16</title>
 <link rel="manifest" href="./manifest.json">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
@@ -267,11 +266,16 @@ footer{text-align:center;color:var(--mut);font-size:11px;padding:18px}
   <label>طريقة الاتفاق *</label>
   <select id="p-contract-mode">
     <option value="points">حسب عدد النقاط × سعر النقطة</option>
+    <option value="profile">حسب البروفايل (عدد الأمتار × سعر المتر)</option>
     <option value="fixed">سعر ثابت (قطعي)</option>
   </select>
   <div id="points-fields" class="row">
     <div><label>عدد النقاط</label><input id="p-point-count" type="number" min="1" step="1"></div>
     <div><label>سعر النقطة *</label><input id="p-point-price" type="number" min="0" step="any"></div>
+  </div>
+  <div id="profile-fields" class="row hidden">
+    <div><label>عدد الأمتار</label><input id="p-meter-count" type="number" min="0.1" step="0.1"></div>
+    <div><label>سعر المتر *</label><input id="p-meter-price" type="number" min="0" step="any"></div>
   </div>
   <div class="row">
     <div><label id="amount-label">قيمة الاتفاق *</label><input id="p-amount" type="number" min="0" step="any"></div>
@@ -425,9 +429,6 @@ footer{text-align:center;color:var(--mut);font-size:11px;padding:18px}
 
 <script type="module">
 'use strict';
-/* =====================================================================
-   ⚠️⚠️⚠️  استبدل ببياناتك  ⚠️⚠️⚠️
-   ===================================================================== */
 const firebaseConfig = {
   apiKey: "AIzaSyXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
   authDomain: "melectric-XXXXX.firebaseapp.com",
@@ -436,13 +437,8 @@ const firebaseConfig = {
   messagingSenderId: "123456789012",
   appId: "1:123456789012:web:xxxxxxxxxxxxxxxxxxxxxx"
 };
-
-/* ⚠️ Google OAuth Client ID (من Google Cloud Console) */
 const GOOGLE_CLIENT_ID = "XXXXXXXXXXXX-XXXXXXXXXXXXXXXXXXXXXXXXXXXX.apps.googleusercontent.com";
-
-/* Google Drive Scope */
 const GDRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file";
-/* ===================================================================== */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import {
@@ -455,7 +451,6 @@ import {
   enableIndexedDbPersistence
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-/* ================= الثوابت ================= */
 const KEY='melectric_projects_finance_v3', INVOICE_KEY='melectric_invoices_v1', SETTINGS_KEY='melectric_invoice_settings_v1';
 const THEME_KEY='melectric_theme', PIN_KEY='melectric_pin_hash', PIN_SESSION_KEY='melectric_pin_unlocked';
 const SYNC_ENABLED_KEY='melectric_sync_enabled', LAST_SYNC_KEY='melectric_last_sync';
@@ -466,12 +461,11 @@ const GDRIVE_ENABLED_KEY='melectric_gdrive_enabled';
 const GDRIVE_AUTO_KEY='melectric_gdrive_auto';
 const GDRIVE_LAST_BACKUP_KEY='melectric_gdrive_last_backup';
 const GDRIVE_FOLDER_ID_KEY='melectric_gdrive_folder_id';
-const APP_VERSION=15;
+const APP_VERSION=16;
 const DB_NAME='melectric_assets', DB_STORE='logos';
 const MAX_LOGO_BYTES=1024*1024;
 const CONFLICT_WINDOW_MS=60000;
 
-/* ================= IndexedDB ================= */
 let _dbPromise=null;
 function openDB(){
   if(_dbPromise)return _dbPromise;
@@ -496,7 +490,6 @@ async function idbGet(key){
   });}catch(e){return null;}
 }
 
-/* ================= Storage ================= */
 function readStore(key,fallback){
   try{const v=localStorage.getItem(key);return v?JSON.parse(v):fallback;}
   catch(e){return fallback;}
@@ -533,7 +526,6 @@ function normalizeCustomers(arr){
 customers=normalizeCustomers(customers);
 invoices=invoices.filter(i=>i&&typeof i==='object');
 
-/* ================= Utils ================= */
 const $=id=>document.getElementById(id);
 function today(){
   const d=new Date();
@@ -574,12 +566,14 @@ function profitMixed(){
   return fmt(iqd,'IQD')+' | '+fmt(usd,'USD');
 }
 function contractLabel(p){
-  return p.contractMode==='points'
-    ? (p.pointCount?`${esc(p.pointCount)} نقطة × ${fmt(p.pointPrice,p.currency)}`:'بانتظار التشطيب')
-    : 'سعر ثابت';
+  if(p.contractMode==='points'){
+    return p.pointCount?`${esc(p.pointCount)} نقطة × ${fmt(p.pointPrice,p.currency)}`:'بانتظار التشطيب';
+  } else if(p.contractMode==='profile'){
+    return p.meterCount?`${esc(p.meterCount)} متر × ${fmt(p.meterPrice,p.currency)}`:'بانتظار التشطيب';
+  }
+  return 'سعر ثابت';
 }
 
-/* ================= Theme ================= */
 function applyTheme(theme){
   document.documentElement.setAttribute('data-theme',theme);
   $('theme-btn').textContent=theme==='light'?'☀️':'🌙';
@@ -596,15 +590,11 @@ function loadTheme(){
 $('theme-btn').onclick=()=>{applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');};
 loadTheme();
 
-/* ================= Online ================= */
 function updateOnlineStatus(){$('offline-badge').classList.toggle('show',!navigator.onLine);}
 window.addEventListener('online',()=>{updateOnlineStatus();toast('✅ عاد الاتصال');if(syncEnabled)pushToCloud();});
 window.addEventListener('offline',()=>{updateOnlineStatus();});
 updateOnlineStatus();
 
-/* =====================================================================
-   NOTIFICATIONS
-   ===================================================================== */
 const NOTIF_MAX=100;
 let notifications=readStore(NOTIF_KEY,[]);
 if(!Array.isArray(notifications))notifications=[];
@@ -714,9 +704,6 @@ function checkDuePayments(){
   }
 }
 
-/* =====================================================================
-   GOOGLE DRIVE BACKUP
-   ===================================================================== */
 let gdriveToken=null;
 let gdriveTokenExpiry=0;
 let tokenClient=null;
@@ -1064,9 +1051,6 @@ async function showBackupsList(){
   }catch(e){console.error(e);toast('فشل: '+e.message.slice(0,60));}
 }
 
-/* =====================================================================
-   FIREBASE + TEAM + SYNC
-   ===================================================================== */
 let fbApp=null, fbAuth=null, fbDb=null;
 let currentUser=null;
 let ownerUid=null;
@@ -1708,7 +1692,6 @@ $('purge-trash').onclick=async()=>{
   if(syncEnabled)pushToCloud();
 };
 
-/* ================= PIN ================= */
 async function sha256(text){
   const buf=new TextEncoder().encode(text);
   const hash=await crypto.subtle.digest('SHA-256',buf);
@@ -1793,7 +1776,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&isPinEnabl
 window.addEventListener('pageshow',()=>{if(isPinEnabled()&&!isUnlockedThisSession())showPinLock('unlock');});
 async function initPinGuard(){updatePinStatus();if(isPinEnabled()&&!isUnlockedThisSession())showPinLock('unlock');}
 
-/* ================= DIALOG ================= */
 function closeAppDialog(){
   $('app-dialog').classList.add('hidden');
   $('app-dialog').setAttribute('aria-hidden','true');
@@ -1870,10 +1852,9 @@ function showPrintDialog(title,content){
   ]);
 }
 
-/* ================= Project Card ================= */
 function projectCard(p){
   const paid=sum(p);
-  const finalized=p.contractMode!=='points'||Number(p.pointCount)>0;
+  const finalized=p.contractMode==='fixed'||(p.contractMode==='points'&&Number(p.pointCount)>0)||(p.contractMode==='profile'&&Number(p.meterCount)>0);
   const due=Number(p.amount||0)-paid;
   const cid=esc(p.customerId),pid=esc(p.id);
   const delClass=p.deleted?' deleted':'';
@@ -1898,6 +1879,7 @@ function projectCard(p){
         ?`<button class="secondary" data-act="restore">↩️ استعادة</button>`
         :`<button class="secondary" data-act="pay">دفعة</button>
           <button class="secondary" data-act="exp">مصروف</button>
+          <button class="secondary" data-act="labor">👷‍♂️ أجور عمال</button>
           <button class="secondary" data-act="stmt">كشف</button>
           <button class="secondary" data-act="inv">فاتورة</button>
           <button class="secondary" data-act="edit">تعديل</button>
@@ -1905,7 +1887,6 @@ function projectCard(p){
     </div></div>`;
 }
 
-/* ================= Render ================= */
 function render(){
   const ps=activeProjects();
   $('s-customers').textContent=activeCustomers().length;
@@ -1929,7 +1910,7 @@ function getAdvFilters(){
   };
 }
 function projectStatus(p){
-  const finalized=p.contractMode!=='points'||Number(p.pointCount)>0;
+  const finalized=p.contractMode==='fixed'||(p.contractMode==='points'&&Number(p.pointCount)>0)||(p.contractMode==='profile'&&Number(p.meterCount)>0);
   if(!finalized)return 'pending';
   const paid=sum(p),due=Number(p.amount||0)-paid;
   if(paid<=0)return 'unpaid';
@@ -2004,6 +1985,7 @@ document.addEventListener('click',e=>{
     const cid=box.getAttribute('data-cid'),pid=box.getAttribute('data-pid'),act=actBtn.getAttribute('data-act');
     if(act==='pay')addPayment(cid,pid);
     else if(act==='exp')addExpense(cid,pid);
+    else if(act==='labor')addLabor(cid,pid);
     else if(act==='stmt')statement(cid,pid);
     else if(act==='inv')createInvoice(cid,pid);
     else if(act==='edit')editProject(cid,pid);
@@ -2043,7 +2025,6 @@ function showTab(t){
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
-/* ================= CRUD ================= */
 $('save-customer').onclick=()=>{
   if(isReadOnly()){toast('وضع المشاهدة');return;}
   const name=$('c-name').value.trim();
@@ -2086,24 +2067,35 @@ function restoreCustomer(id){
 function newProject(id){resetProject();fillCustomerSelect(id);showTab('project');}
 
 function updateContractUI(){
-  const mode=$('p-contract-mode').value,byPoints=mode==='points';
+  const mode=$('p-contract-mode').value;
+  const byPoints=mode==='points';
+  const byProfile=mode==='profile';
   $('points-fields').classList.toggle('hidden',!byPoints);
-  $('p-amount').readOnly=byPoints;
-  $('amount-label').textContent=byPoints?'القيمة المحسوبة *':'السعر القطعي *';
-  if(byPoints)calculatePointsAmount();
+  $('profile-fields').classList.toggle('hidden',!byProfile);
+  $('p-amount').readOnly=byPoints||byProfile;
+  $('amount-label').textContent=byPoints?'القيمة المحسوبة *':byProfile?'القيمة المحسوبة *':'السعر القطعي *';
+  calculateAmount();
 }
-function calculatePointsAmount(){
-  const raw=$('p-point-count').value,count=Number(raw),price=Number($('p-point-price').value);
-  $('p-amount').value=(raw.trim()!==''&&Number.isInteger(count)&&count>0&&price>0)?count*price:'';
+function calculateAmount(){
+  const mode=$('p-contract-mode').value;
+  if(mode==='points'){
+    const raw=$('p-point-count').value,count=Number(raw),price=Number($('p-point-price').value);
+    $('p-amount').value=(raw.trim()!==''&&Number.isInteger(count)&&count>0&&price>0)?count*price:'';
+  } else if(mode==='profile'){
+    const raw=$('p-meter-count').value,m=Number(raw),price=Number($('p-meter-price').value);
+    $('p-amount').value=(raw.trim()!==''&&m>0&&price>0)?m*price:'';
+  }
 }
 $('p-contract-mode').onchange=updateContractUI;
-$('p-point-count').oninput=calculatePointsAmount;
-$('p-point-price').oninput=calculatePointsAmount;
+['p-point-count','p-point-price','p-meter-count','p-meter-price'].forEach(id=>{
+  const el=$(id);if(el)el.oninput=calculateAmount;
+});
 
 function resetProject(){
   $('project-id').value='';$('project-title').textContent='إضافة مشروع جديد';
   $('p-name').value='';$('p-details').value='';$('p-amount').value='';
   $('p-contract-mode').value='points';$('p-point-count').value='';$('p-point-price').value='';
+  $('p-meter-count').value='';$('p-meter-price').value='';
   updateContractUI();$('p-initial').value=0;$('p-currency').value='IQD';
   $('p-date').value=today();$('p-notes').value='';
   $('save-project').textContent='حفظ';$('cancel-project').classList.add('hidden');
@@ -2115,28 +2107,44 @@ $('save-project').onclick=()=>{
   if(isReadOnly()){toast('وضع المشاهدة');return;}
   const cid=$('p-customer').value,c=customers.find(x=>x.id===cid);
   const name=$('p-name').value.trim(),mode=$('p-contract-mode').value;
-  const rawCount=$('p-point-count').value.trim();
-  const count=rawCount===''?null:Number(rawCount);
-  const price=Number($('p-point-price').value);
   const rawAmount=$('p-amount').value.trim();
   let amount=rawAmount===''?0:Number(rawAmount);
   const initial=Number($('p-initial').value);
   if(!c||c.deleted){toast('أضف زبوناً');return;}
   if(!name){toast('أدخل اسم المشروع');return;}
+
+  let pointCount=null,pointPrice=null,meterCount=null,meterPrice=null,finished=true;
   if(mode==='points'){
-    if(!(price>0)){toast('أدخل سعر النقطة');return;}
-    if(rawCount!==''&&(!Number.isInteger(count)||count<=0)){toast('عدد النقاط غير صحيح');return;}
-    amount=count!==null?count*price:0;
-  }else if(!Number.isFinite(amount)||amount<=0){toast('أدخل السعر');return;}
+    const rawCount=$('p-point-count').value.trim();
+    pointCount=rawCount===''?null:Number(rawCount);
+    pointPrice=Number($('p-point-price').value);
+    if(!(pointPrice>0)){toast('أدخل سعر النقطة');return;}
+    if(rawCount!==''&&(!Number.isInteger(pointCount)||pointCount<=0)){toast('عدد النقاط غير صحيح');return;}
+    amount=pointCount!==null?pointCount*pointPrice:0;
+    finished=pointCount!==null;
+  } else if(mode==='profile'){
+    const rawM=$('p-meter-count').value.trim();
+    meterCount=rawM===''?null:Number(rawM);
+    meterPrice=Number($('p-meter-price').value);
+    if(!(meterPrice>0)){toast('أدخل سعر المتر');return;}
+    if(rawM!==''&&meterCount<=0){toast('عدد الأمتار غير صحيح');return;}
+    amount=meterCount!==null?meterCount*meterPrice:0;
+    finished=meterCount!==null;
+  } else {
+    if(!Number.isFinite(amount)||amount<=0){toast('أدخل السعر');return;}
+  }
+
   if(!Number.isFinite(initial)||initial<0||(amount>0&&initial>amount)){toast('تحقق من الدفعة');return;}
   const id=$('project-id').value;
   const fields={
     name,type:$('p-type').value,date:$('p-date').value,details:$('p-details').value,
     amount,currency:$('p-currency').value,notes:$('p-notes').value,
-    contractMode:mode,pointCount:mode==='points'?count:null,
-    pointPrice:mode==='points'?price:null,
-    finished:mode==='points'?count!==null:true,
-    updatedAt:Date.now()
+    contractMode:mode,
+    pointCount:mode==='points'?pointCount:null,
+    pointPrice:mode==='points'?pointPrice:null,
+    meterCount:mode==='profile'?meterCount:null,
+    meterPrice:mode==='profile'?meterPrice:null,
+    finished,updatedAt:Date.now()
   };
   if(id){
     const p=c.projects.find(x=>x.id===id);if(!p){toast('لم يُعثر');return;}
@@ -2173,6 +2181,8 @@ function editProject(cid,pid){
   $('p-contract-mode').value=p.contractMode||'fixed';
   $('p-point-count').value=p.pointCount||'';
   $('p-point-price').value=p.pointPrice||'';
+  $('p-meter-count').value=p.meterCount||'';
+  $('p-meter-price').value=p.meterPrice||'';
   updateContractUI();
   $('p-amount').value=Number(p.amount||0)>0?p.amount:'';
   $('p-currency').value=p.currency||'IQD';
@@ -2221,6 +2231,31 @@ function addExpense(cid,pid){
     render();toast('تم التسجيل');
   });
 }
+function addLabor(cid,pid){
+  if(!canEdit()){toast('ليس لديك صلاحية');return;}
+  const c=customers.find(x=>x.id===cid),p=c&&c.projects&&c.projects.find(x=>x.id===pid);
+  if(!p){toast('لم يُعثر');return;}
+  showFormDialog('👷‍♂️ أجور عمال',[
+    {id:'worker',label:'اسم العامل',type:'text',required:true,placeholder:'مثال: أبو علي'},
+    {id:'days',label:'عدد الأيام',type:'number',required:true,min:'0.5'},
+    {id:'rate',label:'أجر اليوم ('+(p.currency==='USD'?'دولار':'دينار')+')',type:'number',required:true,min:'0.01'}
+  ],v=>{
+    const days=Number(v.days),rate=Number(v.rate);
+    if(!Number.isFinite(days)||days<=0){toast('عدد الأيام غير صحيح');return false;}
+    if(!Number.isFinite(rate)||rate<=0){toast('أجر اليوم غير صحيح');return false;}
+    const total=days*rate;
+    if(!Array.isArray(p.expenses))p.expenses=[];
+    p.expenses.push({
+      id:crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2),
+      amount:total,kind:'أجور عمال',
+      note:v.worker+' ('+days+' يوم × '+rate.toLocaleString()+')',
+      date:today(),updatedAt:Date.now()
+    });
+    p.updatedAt=Date.now();c.updatedAt=Date.now();
+    if(!persist())return false;
+    render();toast('تم إضافة أجور العامل');
+  });
+}
 function addPayment(cid,pid){
   if(!canEdit()){toast('ليس لديك صلاحية');return;}
   const c=customers.find(x=>x.id===cid),p=c&&c.projects&&c.projects.find(x=>x.id===pid);
@@ -2246,9 +2281,12 @@ function statement(cid,pid){
   if(!c||!p){toast('لم يُعثر');return;}
   const paid=sum(p),due=Number(p.amount||0)-paid;
   const expenses=(p.expenses||[]).filter(x=>!x.deleted),payments=(p.payments||[]).filter(x=>!x.deleted);
-  const contract=p.contractMode==='points'
-    ? (Number(p.pointCount)>0?esc(p.pointCount)+' نقطة × '+fmt(p.pointPrice,p.currency):'بانتظار التشطيب')
-    : 'سعر ثابت';
+  let contract='سعر ثابت';
+  if(p.contractMode==='points'){
+    contract=Number(p.pointCount)>0?esc(p.pointCount)+' نقطة × '+fmt(p.pointPrice,p.currency):'بانتظار التشطيب';
+  } else if(p.contractMode==='profile'){
+    contract=Number(p.meterCount)>0?esc(p.meterCount)+' متر × '+fmt(p.meterPrice,p.currency):'بانتظار التشطيب';
+  }
   const rows=payments.map(x=>'<tr><td>'+esc(x.date||'')+'</td><td>دفعة</td><td>'+fmt(x.amount,p.currency)+'</td><td>'+esc(x.note||'')+'</td></tr>')
     .concat(expenses.map(x=>'<tr><td>'+esc(x.date||'')+'</td><td>مصروف: '+esc(x.kind||'')+'</td><td>'+fmt(x.amount,p.currency)+'</td><td>'+esc(x.note||'')+'</td></tr>')).join('');
   const content='<style>.statement-sheet{font-family:Tahoma,Arial,sans-serif;color:#172533;padding:10px;direction:rtl}.statement-sheet h2{color:#142b40}.statement-sheet table{width:100%;border-collapse:collapse;margin-top:14px}.statement-sheet th,.statement-sheet td{border:1px solid #cbd6de;padding:9px;text-align:right}.statement-sheet th{background:#edf3f6}.statement-sheet .summary{margin-top:16px;line-height:2}</style>'
@@ -2293,7 +2331,6 @@ async function downloadStatementPDF(c,p){
   }catch(e){console.error(e);toast('تعذر التصدير');}
 }
 
-/* ================= Charts ================= */
 function drawDonut(canvasId,tipId,data,colors){
   const canvas=$(canvasId),tip=$(tipId);if(!canvas)return;
   const ctx=canvas.getContext('2d');const W=canvas.width,H=canvas.height;
@@ -2395,7 +2432,6 @@ window.addEventListener('resize',()=>{
   clearTimeout(chartResizeTimer);chartResizeTimer=setTimeout(renderCharts,200);
 });
 
-/* ================= Settings ================= */
 let _logoCache=null;
 async function loadLogo(){
   if(_logoCache)return _logoCache;
@@ -2436,12 +2472,12 @@ $('save-settings').onclick=()=>{
   if(safeSetItem(SETTINGS_KEY,JSON.stringify(biz))){scheduleSync();toast('تم الحفظ');}
 };
 
-/* ================= Invoices ================= */
 async function createInvoice(cid,pid){
   if(!canEdit()){toast('ليس لديك صلاحية');return;}
   const c=customers.find(x=>x.id===cid),p=c&&c.projects&&c.projects.find(x=>x.id===pid);
   if(!c||!p){toast('لم يُعثر');return;}
   if(p.contractMode==='points'&&!(Number(p.pointCount)>0)){toast('حدد النقاط');return;}
+  if(p.contractMode==='profile'&&!(Number(p.meterCount)>0)){toast('حدد الأمتار');return;}
   const logo=await loadLogo();
   const num='ME-'+today().replace(/-/g,'')+'-'+String(Date.now()).slice(-5);
   invoices.unshift({
@@ -2453,6 +2489,7 @@ async function createInvoice(cid,pid){
       name:p.name,type:p.type||'',date:p.date||'',details:p.details||'',
       contractMode:p.contractMode||'fixed',
       pointCount:p.pointCount||null,pointPrice:p.pointPrice||null,
+      meterCount:p.meterCount||null,meterPrice:p.meterPrice||null,
       amount:Number(p.amount),currency:p.currency||'IQD',
       payments:(p.payments||[]).filter(x=>!x.deleted).map(x=>({...x})),
       notes:p.notes||''
@@ -2468,7 +2505,9 @@ function invoiceHTML(inv){
   const paid=(p.payments||[]).reduce((a,x)=>a+Number(x.amount||0),0);
   const due=Number(p.amount||0)-paid;
   const money=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2})+(p.currency==='USD'?' $':' د.ع');
-  const contract=p.contractMode==='points'?`${esc(p.pointCount||'—')} نقطة × ${money(p.pointPrice)} = ${money(p.amount)}`:'سعر ثابت';
+  let contract='سعر ثابت';
+  if(p.contractMode==='points')contract=`${esc(p.pointCount||'—')} نقطة × ${money(p.pointPrice)} = ${money(p.amount)}`;
+  else if(p.contractMode==='profile')contract=`${esc(p.meterCount||'—')} متر × ${money(p.meterPrice)} = ${money(p.amount)}`;
   return '<style>.invoice-sheet{font-family:Tahoma,Arial,sans-serif;color:#172533;padding:10px;direction:rtl}.invoice-sheet header{display:flex;align-items:center;gap:18px;border-bottom:3px solid #c49a3a;padding-bottom:16px;background:#fff;color:#172533;border-radius:0}.invoice-sheet header img{max-width:100px;max-height:80px;object-fit:contain}.invoice-sheet h1{font-size:23px;margin:0 0 7px;color:#142b40}.invoice-sheet h2{font-size:18px;margin:22px 0 9px}.invoice-sheet p{margin:5px 0}.invoice-sheet .meta{display:flex;justify-content:space-between;gap:12px;margin:18px 0}.invoice-sheet .meta div{background:#f7f1e3;border:1px solid #e3d2a7;padding:12px;border-radius:8px;flex:1}.invoice-sheet table{width:100%;border-collapse:collapse;margin-top:12px}.invoice-sheet th,.invoice-sheet td{border:1px solid #d7c28e;padding:11px;text-align:right}.invoice-sheet th{background:#142b40;color:#f3d27c}.invoice-sheet .totals{width:min(100%,390px);margin:18px 0 0 auto}.invoice-sheet .totals td:last-child{font-weight:bold}.invoice-sheet .note{margin-top:20px;border-top:1px solid #ddd;padding-top:12px}</style>'
     +'<div class="invoice-sheet"><header>'+(b.logo?'<img src="'+esc(b.logo)+'" alt="الشعار">':'')+'<div><h1>'+esc(b.name||'M.Electric')+'</h1>'
     +(b.phone?'<p>الهاتف: '+esc(b.phone)+'</p>':'')+(b.address?'<p>العنوان: '+esc(b.address)+'</p>':'')
@@ -2583,7 +2622,6 @@ document.addEventListener('click',e=>{
   else if(act==='restore'){const inv=invoices.find(x=>x.id===id);if(inv&&canEdit()){inv.deleted=false;delete inv.deletedAt;inv.updatedAt=Date.now();saveInvoices();renderInvoices();toast('↩️ استعادة');}}
 });
 
-/* ================= Share ================= */
 async function shareInvoiceAsImage(inv){
   try{
     toast('جاري التجهيز...');
@@ -2618,7 +2656,8 @@ async function renderInvoiceToCanvas(inv){
     ['gap',8],['h2','تفاصيل الاتفاق'],['line','المشروع: '+p.name],
     ['line','نوع العمل: '+(p.type||'—')],
     ['line','طريقة الاتفاق: '+(p.contractMode==='points'?
-      (p.pointCount+' نقطة × '+money(p.pointPrice)):'سعر ثابت')],
+      (p.pointCount+' نقطة × '+money(p.pointPrice)):p.contractMode==='profile'?
+      (p.meterCount+' متر × '+money(p.meterPrice)):'سعر ثابت')],
     ['gap',12],
     ['row','إجمالي الاتفاق',money(p.amount),''],
     ['row','المستلم',money(paid),'#1d9a6e'],
@@ -2662,12 +2701,10 @@ function loadImage(src){
   });
 }
 
-/* ================= Search debounce ================= */
 let searchTimer=null,invSearchTimer=null;
 $('invoice-search').oninput=()=>{clearTimeout(invSearchTimer);invSearchTimer=setTimeout(renderInvoices,150)};
 $('search').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(renderList,150)};
 
-/* ================= Export/Import ================= */
 function download(name,content,type){
   const a=document.createElement('a');
   const u=URL.createObjectURL(new Blob([content],{type}));
@@ -2682,11 +2719,13 @@ $('export').onclick=async()=>{
   toast('تم التصدير');
 };
 $('csv').onclick=()=>{
-  const rows=[['الزبون','الهاتف','المشروع','النوع','طريقة','النقاط','سعر النقطة','القيمة','العملة','المستلم','المتبقي','المصاريف','الربح','التاريخ']];
+  const rows=[['الزبون','الهاتف','المشروع','النوع','طريقة','النقاط/الأمتار','السعر','القيمة','العملة','المستلم','المتبقي','المصاريف','الربح','التاريخ']];
   activeProjects().forEach(p=>rows.push([
     p.customerName,p.customerPhone,p.name,p.type,
-    p.contractMode==='points'?'حسب النقاط':'سعر ثابت',
-    p.pointCount||'',p.pointPrice||'',p.amount,p.currency,sum(p),Number(p.amount||0)-sum(p),
+    p.contractMode==='points'?'حسب النقاط':p.contractMode==='profile'?'بالبروفايل':'سعر ثابت',
+    p.contractMode==='profile'?(p.meterCount||''):(p.pointCount||''),
+    p.contractMode==='profile'?(p.meterPrice||''):(p.pointPrice||''),
+    p.amount,p.currency,sum(p),Number(p.amount||0)-sum(p),
     expenseTotal(p),Number(p.amount||0)-expenseTotal(p),p.date
   ]));
   download('M-Electric-projects.csv',
@@ -2721,21 +2760,18 @@ $('import').onclick=()=>{
   r.readAsText(f);
 };
 
-/* ================= beforeunload ================= */
 let dirty=false;
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 ['input','change'].forEach(evt=>document.addEventListener(evt,()=>{dirty=true},{capture:true}));
 const _safeSet=safeSetItem;
 safeSetItem=function(k,v){const ok=_safeSet(k,v);if(ok)dirty=false;return ok;};
 
-/* ================= Service Worker ================= */
 if('serviceWorker' in navigator){
   window.addEventListener('load',()=>{
     navigator.serviceWorker.register('./sw.js').catch(()=>{});
   });
 }
 
-/* ================= Init ================= */
 (async function init(){
   render();
   await loadSettings();
@@ -2751,5 +2787,4 @@ if('serviceWorker' in navigator){
   }
   tryAutoLogin();
 })();
-<script src="./v16_addon.js"></script>
-</body></html>
+</script></body></html>
